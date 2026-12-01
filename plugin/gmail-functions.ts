@@ -340,15 +340,35 @@ export const safeFunctions: SafeFunction[] = [
 			examples: [
 				{
 					title: "Fetch recent unread emails",
-					code: 'const msgs = await gmail.getMessages("is:unread", 5);\nmsgs.map(m => ({ subject: m.subject, from: m.from }));',
+					code: `// Read up to five unread messages from the connected inbox.
+const messages = await gmail.getMessages({ query: "is:unread", maxResults: 5 });
+
+// Show the subject and sender for each message.
+return messages.map((message) => ({ subject: message.subject, from: message.from }));`,
 				},
 				{
 					title: "Search by label and date",
-					code: 'const invoices = await gmail.getMessages("label:Invoices after:2026/01/01", 50);',
+					code: `// Find messages filed under Invoices after the start of 2026.
+return await gmail.getMessages({
+  query: "label:Invoices after:2026/01/01",
+  maxResults: 50,
+});`,
 				},
 				{
 					title: "Filter with LLM classification",
-					code: 'const msgs = await gmail.getMessages("label:inbox", 20);\nconst expenses = [];\nfor (const m of msgs) {\n  const isExpense = await llm.evalBoolean(\n    m.body,\n    "is an expense receipt or invoice",\n    { text: "Your payment of $50 was processed", matches: true },\n    { text: "Meeting tomorrow at 3pm", matches: false }\n  );\n  if (isExpense.result) expenses.push(m);\n}\nexpenses;',
+					code: `// Read one inbox message to check with the LLM plugin.
+const [message] = await gmail.getMessages({ query: "in:inbox", maxResults: 1 });
+if (!message) {
+  return "The inbox is empty.";
+}
+
+// Give the model examples of what counts as an expense.
+return await llm.evalBoolean({
+  text: message.body,
+  criteria: "Is this a receipt or an invoice?",
+  positiveExample: { text: "Your $50 payment was received.", matches: true },
+  negativeExample: { text: "Meeting tomorrow at 3pm.", matches: false },
+});`,
 					description: "Combine with llm.evalBoolean to classify emails",
 				},
 			],
@@ -831,13 +851,13 @@ export const safeFunctions: SafeFunction[] = [
 			{ name: "to", type: "string" },
 			{ name: "subject", type: "string" },
 			{ name: "body", type: "string" },
-			{ name: "html", type: "string" },
+			{ name: "html", type: "string", optional: true },
 			{
 				name: "attachments",
 				type: "Array<{ filename: string; mimeType: string; base64Data: string }>",
 			},
-			{ name: "cc", type: "string" },
-			{ name: "bcc", type: "string" },
+			{ name: "cc", type: "string", optional: true },
+			{ name: "bcc", type: "string", optional: true },
 		],
 		metadata: {
 			category: "google",
@@ -903,13 +923,23 @@ export const safeFunctions: SafeFunction[] = [
 			examples: [
 				{
 					title: "Generate a PDF and email it",
-					code: `const pdf = await browser.generatePdf("<html><body><h1>Invoice</h1></body></html>", { filename: "invoice.pdf" });
-await gmail.sendMessageWithAttachment(
-  "client@example.com",
-  "Your Invoice",
-  "Please find your invoice attached.",
-  [{ filename: pdf.filename, mimeType: "application/pdf", base64Data: pdf.base64 }]
-);`,
+					code: `// Build a sample invoice with the Browser plugin.
+const pdf = await browser.generatePdf({
+  html: "<h1>Invoice #1042</h1><p>Total: $120</p>",
+  options: { filename: "invoice-1042.pdf" },
+});
+
+// Replace the recipient with your test address. This call sends the email.
+return await gmail.sendMessageWithAttachment({
+  to: "recipient@example.com",
+  subject: "Sample invoice",
+  body: "Your sample invoice is attached.",
+  attachments: [{
+    filename: pdf.filename,
+    mimeType: "application/pdf",
+    base64Data: pdf.base64,
+  }],
+});`,
 					description:
 						"Generate a PDF invoice and send it as an email attachment",
 				},
@@ -1205,12 +1235,14 @@ await gmail.sendMessageWithAttachment(
 			examples: [
 				{
 					title: "Get full thread before replying",
-					code: `const msgs = await gmail.getMessages("is:unread", 5);
-for (const msg of msgs) {
-  const thread = await gmail.getThread(msg.threadId);
-  const history = thread.map(m => \`[\${m.from}]: \${m.body}\`).join("\\n\\n---\\n\\n");
-  // pass history to agent for context
-}`,
+					code: `// Find one unread message in the connected inbox.
+const [message] = await gmail.getMessages({ query: "is:unread", maxResults: 1 });
+if (!message?.threadId) {
+  return [];
+}
+
+// Read its conversation so you can review the history before replying.
+return await gmail.getThread({ threadId: message.threadId });`,
 				},
 			],
 			seeAlso: ["getMessage", "getMessages", "replyToMessage"],

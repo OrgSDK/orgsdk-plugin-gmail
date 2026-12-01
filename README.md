@@ -45,7 +45,11 @@ Gmail uses a restricted scope. Distribution may require Google verification and 
 ## Example action
 
 ```typescript
-return await gmail.getMessages({ query: "is:unread", maxResults: 10 });
+// Find up to ten unread messages in the connected inbox.
+return await gmail.getMessages({
+  query: "is:unread",
+  maxResults: 10,
+});
 ```
 
 Use named argument objects. Exact parameters and return types are in the release catalogue and the project tool contract.
