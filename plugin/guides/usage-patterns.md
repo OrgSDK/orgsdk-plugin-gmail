@@ -19,19 +19,15 @@ under the shared `google-oauth` provider key.
 
 ## Reading and triaging
 
-```
-const msgs = await getMessages("is:unread", 20);
-for (const m of msgs) {
-  const isExpense = await evalBoolean(
-    m.body,
-    "is an expense receipt or invoice",
-    { text: "Your payment of $50 was processed", matches: true },
-    { text: "Meeting tomorrow at 3pm", matches: false }
-  );
-  if (isExpense.result) {
-    await modifyMessageLabels(m.id, { addLabelIds: ["Label_Expense"] });
-  }
-}
+```typescript
+// Find messages that mention invoices in the last week.
+const messages = await gmail.getMessages({
+  query: "subject:invoice newer_than:7d",
+  maxResults: 20,
+});
+
+// Return the subjects for review.
+return messages.map((message) => message.subject);
 ```
 
 - Use `query` to filter server-side before processing (label names, not IDs).
@@ -42,8 +38,6 @@ for (const m of msgs) {
 
 Read invoices from Gmail, extract structured data, write to Sheets (google plugin):
 
-```
-getMessages({ query: "subject:invoice newer_than:7d" })   // gmail
-  → evalStructured(emailBody, invoiceSchema)
-  → appendToSheet(spreadsheetId, range, rows)            // google
-```
+1. Find recent messages with “invoice” in the subject using Gmail.
+2. Extract the invoice fields you need with the LLM plugin.
+3. Check the column order and append the reviewed rows to your sheet.

@@ -15,9 +15,9 @@ describe("manifest", () => {
 		expect(m.name).toBe("gmail");
 	});
 
-	it("has the bumped version 1.0.8", async () => {
+	it("has the bumped version 1.0.9", async () => {
 		const m = await readManifest();
-		expect(m.version).toBe("1.0.8");
+		expect(m.version).toBe("1.0.9");
 	});
 
 	it("declares the canonical $schema", async () => {
